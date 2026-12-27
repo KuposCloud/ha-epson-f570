@@ -1,0 +1,41 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Epson F570",
+        "description": "Enter the printer's address. Give it a fixed address in your router first, if you can.",
+        "data": { "host": "Address" }
+      },
+      "reconfigure": {
+        "title": "Epson F570",
+        "description": "Enter the printer's new address.",
+        "data": { "host": "Address" }
+      }
+    },
+    "error": { "cannot_connect": "The printer's status page did not answer at this address." },
+    "abort": {
+      "already_configured": "This printer is already set up.",
+      "reconfigure_successful": "The address was changed.",
+      "unique_id_mismatch": "A different printer answers at this address."
+    }
+  },
+  "entity": {
+    "button": {
+      "print_sheet": { "name": "Print sheet" },
+      "print_roll": { "name": "Print roll strip" }
+    },
+    "datetime": { "last_print": { "name": "Last maintenance print" } },
+    "number": { "interval": { "name": "Days between prints" } },
+    "sensor": {
+      "status": { "name": "Printer state" },
+      "sheets": {
+        "name": "Sheet feeder",
+        "state": { "loaded": "Loaded", "empty": "Empty", "unknown": "Unknown" }
+      },
+      "roll_left": { "name": "Roll left" },
+      "next_due": { "name": "Next maintenance print" },
+      "roll_type": { "name": "Roll type" },
+      "feeder_type": { "name": "Feeder paper type" }
+    }
+  }
+}

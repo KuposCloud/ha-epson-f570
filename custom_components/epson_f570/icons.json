@@ -1,0 +1,16 @@
+{
+  "entity": {
+    "button": {
+      "print_sheet": { "default": "mdi:file-outline" },
+      "print_roll": { "default": "mdi:paper-roll-outline" }
+    },
+    "datetime": { "last_print": { "default": "mdi:calendar-check" } },
+    "number": { "interval": { "default": "mdi:calendar-sync" } },
+    "sensor": {
+      "status": { "default": "mdi:printer" },
+      "sheets": { "default": "mdi:file-outline" },
+      "roll_left": { "default": "mdi:paper-roll-outline" },
+      "next_due": { "default": "mdi:calendar-clock" }
+    }
+  }
+}
