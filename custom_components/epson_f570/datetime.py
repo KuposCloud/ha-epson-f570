@@ -1,4 +1,4 @@
-"""When the last maintenance page was printed. Can be corrected by hand."""
+"""When something was last printed. Can be corrected by hand."""
 
 from __future__ import annotations
 

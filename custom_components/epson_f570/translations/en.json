@@ -34,6 +34,7 @@
       },
       "roll_left": { "name": "Roll left" },
       "next_due": { "name": "Next maintenance print" },
+      "page_count": { "name": "Pages printed" },
       "roll_type": { "name": "Roll type" },
       "feeder_type": { "name": "Feeder paper type" }
     }

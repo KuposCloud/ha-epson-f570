@@ -12,8 +12,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .const import DEFAULT_INTERVAL_DAYS, DOMAIN, EVENT_PRINT_RESULT, SCAN_INTERVAL
-from .printer import PrinterError, Status, fetch_status, print_job
+from .const import DEFAULT_INTERVAL_DAYS, DOMAIN, EVENT_PRINT_RESULT, SAVE_DELAY, SCAN_INTERVAL
+from .printer import PrinterError, Status, fetch_page_count, fetch_status, print_job
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +36,8 @@ class F570Coordinator(DataUpdateCoordinator[Status]):
         self.host: str = entry.data[CONF_HOST]
         self.last_print: datetime | None = None
         self.interval_days: int = DEFAULT_INTERVAL_DAYS
+        self.page_count: int | None = None
+        self._count_seen: datetime | None = None
         self._store: Store[dict] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
 
     async def _async_setup(self) -> None:
@@ -43,12 +45,37 @@ class F570Coordinator(DataUpdateCoordinator[Status]):
         if last := saved.get("last_print"):
             self.last_print = dt_util.parse_datetime(last)
         self.interval_days = saved.get("interval_days", DEFAULT_INTERVAL_DAYS)
+        self.page_count = saved.get("page_count")
+        if seen := saved.get("count_seen"):
+            self._count_seen = dt_util.parse_datetime(seen)
 
     async def _async_update_data(self) -> Status:
         try:
-            return await self.hass.async_add_executor_job(fetch_status, self.host)
+            status = await self.hass.async_add_executor_job(fetch_status, self.host)
         except PrinterError as err:
             raise UpdateFailed(f"The printer did not answer: {err}") from err
+        self._note_page_count(
+            await self.hass.async_add_executor_job(fetch_page_count, self.host)
+        )
+        return status
+
+    def _note_page_count(self, count: int | None) -> None:
+        """Any print moves the last print date, also one sent from a computer."""
+        if count is None:
+            return
+        if (
+            self.page_count is not None
+            and self._count_seen is not None
+            and count > self.page_count
+            # Printed some time after the previous reading. Use that time: a bit early
+            # is safe, too late could let the ink dry.
+            and (self.last_print is None or self._count_seen > self.last_print)
+        ):
+            self.last_print = self._count_seen
+        self.page_count = count
+        self._count_seen = dt_util.utcnow()
+        # Written later, and when Home Assistant stops
+        self._store.async_delay_save(self._saved, SAVE_DELAY)
 
     @property
     def next_due(self) -> date | None:
@@ -60,7 +87,7 @@ class F570Coordinator(DataUpdateCoordinator[Status]):
         )
 
     async def async_set_last_print(self, value: datetime) -> None:
-        """Remember when the last maintenance page was printed."""
+        """Remember when something was last printed."""
         self.last_print = dt_util.as_utc(value)
         await self._async_save()
 
@@ -70,13 +97,16 @@ class F570Coordinator(DataUpdateCoordinator[Status]):
         await self._async_save()
 
     async def _async_save(self) -> None:
-        await self._store.async_save(
-            {
-                "last_print": self.last_print.isoformat() if self.last_print else None,
-                "interval_days": self.interval_days,
-            }
-        )
+        await self._store.async_save(self._saved())
         self.async_update_listeners()
+
+    def _saved(self) -> dict:
+        return {
+            "last_print": self.last_print.isoformat() if self.last_print else None,
+            "interval_days": self.interval_days,
+            "page_count": self.page_count,
+            "count_seen": self._count_seen.isoformat() if self._count_seen else None,
+        }
 
     def async_start_print(self, kind: str) -> None:
         """Start one print. The result comes later, as an event."""

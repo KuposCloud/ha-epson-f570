@@ -16,6 +16,7 @@ import time
 
 STATUS_PATH = "/PRESENTATION/ADVANCED/INFO_PRTINFO/TOP"
 RAW_PORT = 9100
+SNMP_PORT = 161
 JOBS = Path(__file__).parent / "jobs"
 # The paper settings each finished job was made for.
 MEDIA = {"sheet": "General Purpose/Textile", "roll": "General Purpose/Rigid"}
@@ -97,6 +98,41 @@ def fetch_status(host: str) -> Status:
     finally:
         connection.close()
     return parse_status(page)
+
+
+# SNMP v1 "get" of prtMarkerLifeCount (1.3.6.1.2.1.43.10.2.1.4.1.1), community "public"
+_COUNT_OID = bytes.fromhex("060c2b060102012b0a0201040101")
+_COUNT_REQUEST = bytes.fromhex(
+    "302a02010004067075626c6963a01d02010102010002010030123010"
+) + _COUNT_OID + b"\x05\x00"
+
+
+def fetch_page_count(host: str, *, port: int = SNMP_PORT) -> int | None:
+    """Get how many pages the printer ever printed, from any computer."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(3)
+            sock.connect((host, port))
+            for _ in range(3):
+                sock.send(_COUNT_REQUEST)
+                try:
+                    return parse_page_count(sock.recv(2048))
+                except TimeoutError:
+                    continue
+    except OSError:
+        pass
+    return None
+
+
+def parse_page_count(reply: bytes) -> int | None:
+    """Read the counter that follows its OID (types: INTEGER, Counter32, Gauge32)."""
+    _, found, value = reply.partition(_COUNT_OID)
+    if not found or len(value) < 3 or value[0] not in (0x02, 0x41, 0x42):
+        return None
+    size = value[1]
+    if not 0 < size <= 5 or len(value) < 2 + size:
+        return None
+    return int.from_bytes(value[2 : 2 + size], "big")
 
 
 def why_not(kind: str, status: Status) -> str | None:

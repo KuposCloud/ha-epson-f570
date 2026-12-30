@@ -26,9 +26,10 @@ NOTE = "script", "notify_phones"
 @pytest.fixture
 def paper():
     """What the printer reports; tests change it."""
-    now = {"status": SHEETS, "result": (True, "Ink maintenance page printed (sheet).")}
+    now = {"status": SHEETS, "result": (True, "Ink maintenance page printed (sheet)."), "count": 103}
     with (
         patch(f"{COORD}.fetch_status", side_effect=lambda h: now["status"]),
+        patch(f"{COORD}.fetch_page_count", side_effect=lambda h: now["count"]),
         patch(f"{COORD}.print_job", side_effect=lambda h, k: now["result"]) as job,
     ):
         now["job"] = job
@@ -162,3 +163,69 @@ async def test_unknown_paper(hass, auto, paper, freezer):
     await noon(hass, freezer)
     paper["job"].assert_not_called()
     assert "did not say" in auto[0].data["message"]
+
+
+LAST = "datetime.epson_f570_last_maintenance_print"
+
+
+async def poll(entry, paper, count):
+    paper["count"] = count
+    await entry.runtime_data.async_refresh()
+
+
+async def test_a_print_from_a_computer_moves_the_date(hass, auto, entry, paper, freezer):
+    """The page is due, but somebody printed: nothing to do at noon."""
+    await poll(entry, paper, 103)
+    seen = dt_util.utcnow()
+    freezer.tick(300)
+    await poll(entry, paper, 104)
+    assert entry.runtime_data.last_print == seen
+    assert hass.states.get("sensor.epson_f570_pages_printed").state == "104"
+    await noon(hass, freezer)
+    paper["job"].assert_not_called()
+    assert auto == []
+
+
+@pytest.mark.parametrize("count", [103, None, 5])
+async def test_no_new_page_keeps_the_date(hass, auto, entry, paper, freezer, count):
+    """Same count, no answer, or a counter that was reset."""
+    before = entry.runtime_data.last_print
+    freezer.tick(300)
+    await poll(entry, paper, count)
+    assert entry.runtime_data.last_print == before
+
+
+async def test_first_reading_is_not_a_print(hass, entry):
+    assert entry.runtime_data.page_count == 103
+    assert hass.states.get(LAST).state == "unknown"
+
+
+async def test_missed_reading_does_not_hide_a_print(hass, auto, entry, paper, freezer):
+    seen = dt_util.utcnow()
+    await poll(entry, paper, 103)
+    for count in (None, 104):
+        freezer.tick(300)
+        await poll(entry, paper, count)
+    assert entry.runtime_data.last_print == seen
+
+
+async def test_newer_date_is_kept(hass, entry, paper, freezer):
+    """HA's own print sets the date first; the counter must not move it back."""
+    freezer.tick(200)
+    mine = dt_util.utcnow()
+    await entry.runtime_data.async_set_last_print(mine)
+    freezer.tick(100)
+    await poll(entry, paper, 104)
+    assert entry.runtime_data.last_print == mine
+
+
+async def test_print_during_reload_is_noticed(hass, entry, paper, freezer):
+    await poll(entry, paper, 103)  # a reading at the frozen time
+    seen = dt_util.utcnow()
+    await entry.runtime_data.async_set_interval(5)  # writes the store
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    paper["count"] = 105
+    freezer.tick(60)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.last_print == seen

@@ -17,7 +17,8 @@ checked which paper the printer will use.
 | Roll left | Feet left on the roll, as the printer counts it |
 | Print sheet | Prints the CMYK page on one Letter sheet |
 | Print roll strip | Prints the same bars on a 24 x 5 inch strip and cuts it off |
-| Last maintenance print | Set after each finished print. You can correct it. |
+| Last maintenance print | The last time anything was printed, also from a computer. You can correct it. |
+| Pages printed | The printer's own lifetime counter (read over SNMP). When it goes up, the last print date moves. |
 | Days between prints | 5 by default |
 | Next maintenance print | The day the next print is due. Unknown until there is a last print. |
 

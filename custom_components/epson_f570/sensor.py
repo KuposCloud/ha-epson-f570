@@ -50,6 +50,12 @@ SENSORS = (
         value=lambda c: c.next_due,
     ),
     F570Sensor(
+        key="page_count",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        value=lambda c: c.page_count,
+    ),
+    F570Sensor(
         key="roll_type",
         entity_category=EntityCategory.DIAGNOSTIC,
         value=lambda c: c.data.roll_type,

@@ -139,3 +139,15 @@ def test_no_private_names_in_jobs():
     for kind in ("sheet", "roll"):
         head = gzip.decompress((printer.JOBS / f"{kind}.prn.gz").read_bytes())[:400]
         assert b"\x05Owner\r" in head and b"\\\\HOMEASSIST" in head
+
+
+# "get" reply of the real printer, count 103
+COUNT_REPLY = (printer._COUNT_REQUEST[:-2] + b"\x41\x01\x67").replace(b"\xa0", b"\xa2", 1)
+
+
+def test_page_count_reply():
+    assert printer.parse_page_count(COUNT_REPLY) == 103
+    big = COUNT_REPLY[:-3] + b"\x41\x02\x01\x00"
+    assert printer.parse_page_count(big) == 256
+    for bad in (b"", b"junk", COUNT_REPLY[:-1], COUNT_REPLY[:-3] + b"\x05\x00"):
+        assert printer.parse_page_count(bad) is None
