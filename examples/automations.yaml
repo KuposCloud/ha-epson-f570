@@ -34,20 +34,20 @@
             # Unique per run, so an old alert can never start a print.
             - variables:
                 use_roll: "F570_ROLL_{{ context.id }}"
-                skip: "F570_SKIP_{{ context.id }}"
+                wait_day: "F570_WAIT_{{ context.id }}"
             - action: script.notify_phones
               data:
                 title: "Epson F570: no sheets"
                 message: >-
                   Ink maintenance is due and the feeder is empty. PRESS AND HOLD for buttons.
                   Use roll cuts off a 24 x 5 inch strip
-                  ({{ states('sensor.epson_f570_roll_left') }} ft left).
+                  ({{ states('sensor.epson_f570_roll_left') }} ft left). Wait a day checks again tomorrow at noon.
                 tag: epson_f570
                 actions:
                   - action: "{{ use_roll }}"
                     title: Use roll
-                  - action: "{{ skip }}"
-                    title: Skip
+                  - action: "{{ wait_day }}"
+                    title: Wait a day
             - wait_for_trigger:
                 - trigger: event
                   event_type: mobile_app_notification_action
@@ -56,7 +56,7 @@
                 - trigger: event
                   event_type: mobile_app_notification_action
                   event_data:
-                    action: "{{ skip }}"
+                    action: "{{ wait_day }}"
               timeout: "10:00:00"
             - variables:
                 answer: "{{ wait.trigger.event.data.action if wait.trigger else 'none' }}"
@@ -72,8 +72,8 @@
                 title: Epson F570
                 message: >-
                   {% if answer == use_roll %}Sending the roll strip now. It takes about 90 seconds to start.
-                  {% elif answer == skip %}Skipped, nothing was printed. I'll ask again tomorrow at noon.
-                  {% else %}No answer, so nothing was printed. I'll ask again tomorrow at noon.{% endif %}
+                  {% elif answer == wait_day %}OK, waiting a day. Nothing was printed. I'll check again tomorrow at noon.
+                  {% else %}No answer, so nothing was printed. I'll check again tomorrow at noon.{% endif %}
                 tag: epson_f570
       default:
         - action: script.notify_phones

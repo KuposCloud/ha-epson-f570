@@ -132,7 +132,7 @@ async def test_not_due(hass, auto, entry, paper, freezer):
     assert auto == []
 
 
-@pytest.mark.parametrize("answer", ["Use roll", "Skip", "old alert", None])
+@pytest.mark.parametrize("answer", ["Use roll", "Wait a day", "old alert", None])
 async def test_no_sheets_asks(hass, auto, paper, freezer, answer):
     paper["status"] = REAL
     paper["result"] = (True, "Ink maintenance page printed (roll strip).")
@@ -152,7 +152,7 @@ async def test_no_sheets_asks(hass, auto, paper, freezer, answer):
     else:
         paper["job"].assert_not_called()
     text = " ".join(n.data["message"] for n in auto[1:])
-    assert {"Use roll": "Sending the roll", "Skip": "Skipped", "old alert": "", None: "No answer"}[answer] in text
+    assert {"Use roll": "Sending the roll", "Wait a day": "OK, waiting a day", "old alert": "", None: "No answer"}[answer] in text
     assert answer != "old alert" or len(auto) == 1
 
 
