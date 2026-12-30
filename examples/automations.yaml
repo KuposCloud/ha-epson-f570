@@ -1,4 +1,6 @@
-# Two automations. Change notify.all_mobile_devices and the entity names to yours.
+# Two automations. Change the entity names to yours.
+# script.notify_phones is our own script: it takes title, message, tag and actions (the buttons)
+# and sends them to every phone. Use your own script or notify action in its place.
 
 - alias: Epson F570 ink maintenance
   description: Prints a sheet when it is due. With no sheets it asks before using the roll.
@@ -33,20 +35,19 @@
             - variables:
                 use_roll: "F570_ROLL_{{ context.id }}"
                 skip: "F570_SKIP_{{ context.id }}"
-            - action: notify.all_mobile_devices
+            - action: script.notify_phones
               data:
                 title: "Epson F570: no sheets"
                 message: >-
                   Ink maintenance is due and the feeder is empty. PRESS AND HOLD for buttons.
                   Use roll cuts off a 24 x 5 inch strip
                   ({{ states('sensor.epson_f570_roll_left') }} ft left).
-                data:
-                  tag: epson_f570
-                  actions:
-                    - action: "{{ use_roll }}"
-                      title: Use roll
-                    - action: "{{ skip }}"
-                      title: Skip
+                tag: epson_f570
+                actions:
+                  - action: "{{ use_roll }}"
+                    title: Use roll
+                  - action: "{{ skip }}"
+                    title: Skip
             - wait_for_trigger:
                 - trigger: event
                   event_type: mobile_app_notification_action
@@ -66,24 +67,22 @@
                 - action: button.press
                   target:
                     entity_id: button.epson_f570_print_roll_strip
-            - action: notify.all_mobile_devices
+            - action: script.notify_phones
               data:
                 title: Epson F570
                 message: >-
                   {% if answer == use_roll %}Sending the roll strip now. It takes about 90 seconds to start.
                   {% elif answer == skip %}Skipped, nothing was printed. I'll ask again tomorrow at noon.
                   {% else %}No answer, so nothing was printed. I'll ask again tomorrow at noon.{% endif %}
-                data:
-                  tag: epson_f570
+                tag: epson_f570
       default:
-        - action: notify.all_mobile_devices
+        - action: script.notify_phones
           data:
             title: Epson F570
             message: >-
               Ink maintenance is due, but the printer did not say if sheets are loaded.
               Nothing was printed. I'll try again tomorrow at noon.
-            data:
-              tag: epson_f570
+            tag: epson_f570
 
 - alias: Epson F570 print result
   description: Tells everyone what happened after a print, or why nothing was printed.
@@ -92,9 +91,8 @@
     - trigger: event
       event_type: epson_f570_print_result
   actions:
-    - action: notify.all_mobile_devices
+    - action: script.notify_phones
       data:
         title: Epson F570
         message: "{{ trigger.event.data.message }}"
-        data:
-          tag: epson_f570
+        tag: epson_f570

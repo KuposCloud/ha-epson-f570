@@ -20,7 +20,7 @@ from test_printer import REAL, SHEETS
 COORD = "custom_components.epson_f570.coordinator"
 FLOW = "custom_components.epson_f570.config_flow.fetch_status"
 MAC = "aa:bb:cc:dd:ee:ff"
-NOTE = "notify", "all_mobile_devices"
+NOTE = "script", "notify_phones"
 
 
 @pytest.fixture
@@ -139,7 +139,7 @@ async def test_no_sheets_asks(hass, auto, paper, freezer, answer):
     await noon(hass, freezer)
     paper["job"].assert_not_called()
     assert "PRESS AND HOLD" in auto[0].data["message"]
-    ids = {a["title"]: a["action"] for a in auto[0].data["data"]["actions"]}
+    ids = {a["title"]: a["action"] for a in auto[0].data["actions"]}
     if answer is None:
         later = dt_util.now() + timedelta(hours=10, minutes=1)
         freezer.move_to(later); async_fire_time_changed(hass, later)
